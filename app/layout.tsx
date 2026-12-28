@@ -63,8 +63,7 @@ function Nav() {
           justifyContent: "space-between",
         }}
       >
-        <a
-          href="https://senzai.in"
+        <span
           style={{
             display: "flex",
             alignItems: "baseline",
@@ -95,7 +94,7 @@ function Nav() {
           >
             AI
           </span>
-        </a>
+        </span>
         <span className="eyebrow">Client Onboarding</span>
       </div>
     </header>
