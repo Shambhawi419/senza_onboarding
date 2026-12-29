@@ -15,6 +15,8 @@ export default function OnboardingForm({ sections, formName }: Props) {
   const [values, setValues] = useState<Record<string, string>>({});
   const [checks, setChecks] = useState<Record<string, string[]>>({});
   const [submitted, setSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
   const topRef = useRef<HTMLDivElement>(null);
 
   const section = sections[step];
@@ -45,54 +47,63 @@ export default function OnboardingForm({ sections, formName }: Props) {
     });
   }, []);
 
-  const formatSubmission = useCallback(() => {
-    const lines: string[] = [`SENZA AI \u2014 ${formName.toUpperCase()} ONBOARDING`, ""];
-    let qNum = 0;
+  const buildPayload = useCallback(() => {
+    const payload: {
+      formName: string;
+      businessName: string;
+      sections: { title: string; questions: { label: string; answer: string }[] }[];
+    } = {
+      formName,
+      businessName: values.biz_legal_name || "New Client",
+      sections: [],
+    };
+
     for (const sec of sections) {
-      lines.push(`\u2500\u2500 ${sec.title.toUpperCase()} \u2500\u2500`, "");
+      const qs: { label: string; answer: string }[] = [];
       for (const q of sec.questions) {
-        qNum++;
-        lines.push(`${qNum}. ${q.label}`);
+        const parts: string[] = [];
         for (const f of q.fields) {
-          if (f.type === "conditional") continue;
-          const label = f.label ? `   ${f.label}: ` : "   ";
+          if (f.type === "conditional") {
+            const show = f.showWhen.values.includes(values[f.showWhen.field] || "");
+            if (show && values[f.name]) {
+              parts.push(`${f.label || ""}: ${values[f.name]}`);
+            }
+            continue;
+          }
           if (f.type === "checkbox") {
             const selected = checks[f.name] || [];
-            lines.push(`${label}${selected.length ? selected.join(", ") : "\u2014"}`);
-          } else {
-            lines.push(`${label}${values[f.name] || "\u2014"}`);
-          }
-          if (f.type === "radio") {
-            const conditionals = q.fields.filter(
-              (cf): cf is Extract<Field, { type: "conditional" }> =>
-                cf.type === "conditional" && cf.showWhen.field === f.name
-            );
-            for (const cf of conditionals) {
-              if (cf.showWhen.values.includes(values[f.name] || "")) {
-                lines.push(`   ${cf.label || ""}: ${values[cf.name] || "\u2014"}`);
-              }
+            if (selected.length) {
+              const prefix = f.label ? `${f.label}: ` : "";
+              parts.push(`${prefix}${selected.join(", ")}`);
             }
+          } else if (values[f.name]) {
+            const prefix = f.label ? `${f.label}: ` : "";
+            parts.push(`${prefix}${values[f.name]}`);
           }
         }
-        lines.push("");
+        qs.push({ label: q.label, answer: parts.join("\n") });
       }
+      payload.sections.push({ title: sec.title, questions: qs });
     }
-    return lines.join("\n");
+    return payload;
   }, [sections, formName, values, checks]);
 
-  const handleSubmit = () => {
-    const text = formatSubmission();
-    const subject = encodeURIComponent(
-      `${formName} Onboarding: ${values.biz_legal_name || "New client"}`
-    );
-    const body = encodeURIComponent(text);
-    navigator.clipboard?.writeText(text);
-    window.location.href = `mailto:${site.email}?subject=${subject}&body=${body}`;
-    setSubmitted(true);
-  };
-
-  const handleCopy = () => {
-    navigator.clipboard?.writeText(formatSubmission());
+  const handleSubmit = async () => {
+    setSubmitting(true);
+    setError("");
+    try {
+      await fetch(site.scriptUrl, {
+        method: "POST",
+        mode: "no-cors",
+        headers: { "Content-Type": "text/plain" },
+        body: JSON.stringify(buildPayload()),
+      });
+      setSubmitted(true);
+    } catch {
+      setError("Something went wrong. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   if (submitted) {
@@ -103,23 +114,10 @@ export default function OnboardingForm({ sections, formName }: Props) {
           You&rsquo;re all <em>set.</em>
         </h2>
         <p className={styles.successNote}>
-          Your answers have been copied to clipboard and your email client should
-          be open with everything filled in. If not, use the button below.
+          Your answers have been submitted securely. Our team will receive a
+          formatted document with everything you shared and will be in touch
+          shortly.
         </p>
-        <div className={styles.successActions}>
-          <button className="btn btn--primary" onClick={handleCopy}>
-            Copy answers again
-          </button>
-          <a
-            href={`mailto:${site.email}?subject=${encodeURIComponent(
-              `${formName} Onboarding: ${values.biz_legal_name || "New client"}`
-            )}`}
-            className="btn btn--ghost"
-          >
-            Open email
-            <span className="arrow" aria-hidden="true">{"\u2192"}</span>
-          </a>
-        </div>
       </div>
     );
   }
@@ -206,10 +204,18 @@ export default function OnboardingForm({ sections, formName }: Props) {
               <span className="arrow" aria-hidden="true">{"\u2192"}</span>
             </button>
           ) : (
-            <button className="btn btn--primary" onClick={handleSubmit}>
-              Submit
-              <span className="arrow" aria-hidden="true">{"\u2192"}</span>
-            </button>
+            <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: "0.5rem" }}>
+              <button
+                className="btn btn--primary"
+                onClick={handleSubmit}
+                disabled={submitting}
+                style={submitting ? { opacity: 0.6, pointerEvents: "none" } : {}}
+              >
+                {submitting ? "Submitting\u2026" : "Submit"}
+                <span className="arrow" aria-hidden="true">{"\u2192"}</span>
+              </button>
+              {error && <p style={{ color: "var(--accent)", fontSize: "0.85rem" }}>{error}</p>}
+            </div>
           )}
         </div>
       </div>
