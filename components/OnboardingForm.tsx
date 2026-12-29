@@ -114,10 +114,20 @@ export default function OnboardingForm({ sections, formName }: Props) {
           You&rsquo;re all <em>set.</em>
         </h2>
         <p className={styles.successNote}>
-          Your answers have been submitted securely. Our team will receive a
-          formatted document with everything you shared and will be in touch
-          shortly.
+          Your answers have been submitted securely. Now book your onboarding
+          call so we can walk through everything together.
         </p>
+        <div className={styles.successActions}>
+          <a
+            href="https://calendly.com/shambhawi3249/senza-ai-onboarding-call"
+            target="_blank"
+            rel="noreferrer"
+            className="btn btn--primary"
+          >
+            Book your onboarding call
+            <span className="arrow" aria-hidden="true">{"\u2192"}</span>
+          </a>
+        </div>
       </div>
     );
   }
