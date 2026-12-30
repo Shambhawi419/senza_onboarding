@@ -17,7 +17,43 @@ export default function OnboardingForm({ sections, formName }: Props) {
   const [submitted, setSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [loaded, setLoaded] = useState(false);
   const topRef = useRef<HTMLDivElement>(null);
+  const draftKey = `onboarding-draft:${formName}`;
+
+  // Restore after mount, since the static HTML has no access to localStorage
+  useEffect(() => {
+    try {
+      const draft = JSON.parse(localStorage.getItem(draftKey) || "null");
+      if (draft) {
+        setValues(draft.values || {});
+        setChecks(draft.checks || {});
+        setStep(Math.min(draft.step || 0, sections.length - 1));
+      }
+    } catch {}
+    setLoaded(true);
+  }, [draftKey, sections.length]);
+
+  useEffect(() => {
+    if (!loaded || submitted) return;
+    try {
+      localStorage.setItem(draftKey, JSON.stringify({ values, checks, step }));
+    } catch {}
+  }, [draftKey, loaded, submitted, values, checks, step]);
+
+  const clearDraft = () => {
+    try {
+      localStorage.removeItem(draftKey);
+    } catch {}
+  };
+
+  const startOver = () => {
+    if (!window.confirm("Clear all your answers and start over?")) return;
+    clearDraft();
+    setValues({});
+    setChecks({});
+    setStep(0);
+  };
 
   const section = sections[step];
   const total = sections.length;
@@ -99,6 +135,7 @@ export default function OnboardingForm({ sections, formName }: Props) {
         body: JSON.stringify(buildPayload()),
       });
       setSubmitted(true);
+      clearDraft();
     } catch {
       setError("Something went wrong. Please try again.");
     } finally {
@@ -228,6 +265,17 @@ export default function OnboardingForm({ sections, formName }: Props) {
             </div>
           )}
         </div>
+
+        <p className={styles.qHint} style={{ marginTop: "1.5rem", textAlign: "center" }}>
+          Your progress is saved in this browser.{" "}
+          <button
+            type="button"
+            onClick={startOver}
+            style={{ background: "none", border: 0, padding: 0, color: "inherit", font: "inherit", textDecoration: "underline", cursor: "pointer" }}
+          >
+            Start over
+          </button>
+        </p>
       </div>
     </>
   );
